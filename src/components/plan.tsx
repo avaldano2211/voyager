@@ -1,126 +1,166 @@
 "use client";
 
 import { useState } from "react";
-import { newId, updateTrip } from "@/lib/store";
+import { newId, removeItem, saveItem } from "@/lib/store";
 import {
   activitiesOn,
   activitiesOutside,
   formatDate,
+  isDate,
+  mapLink,
+  near,
+  routeLink,
+  today,
   tripDays,
   type Activity,
   type Trip,
 } from "@/lib/trips";
-import { ErrorText, SAVE_ERROR } from "./messages";
+import { Field, Form, Modal } from "./ui";
 
-const dayName = (date: string) =>
+export const dayName = (date: string) =>
   formatDate(date, { weekday: "long", day: "numeric", month: "long" });
 
 export function Plan({ trip }: { trip: Trip }) {
-  const [error, setError] = useState("");
+  const [editing, setEditing] = useState<Activity | null>(null);
   const days = tripDays(trip.start, trip.end);
   const outside = activitiesOutside(trip);
-
-  function add(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const title = String(data.get("title")).trim();
-    if (!title) return setError("Escribe qué vais a hacer.");
-    const activity: Activity = {
-      id: newId(),
-      date: String(data.get("date")),
-      time: String(data.get("time")),
-      title,
-    };
-    const saved = updateTrip(trip.id, (current) => ({
-      ...current,
-      activities: [...current.activities, activity],
-    }));
-    setError(saved ? "" : SAVE_ERROR);
-    if (!saved) return;
-    // Keep the chosen day: people usually add several things to the same one.
-    const field = form.elements.namedItem("title") as HTMLInputElement;
-    field.value = "";
-    (form.elements.namedItem("time") as HTMLInputElement).value = "";
-    field.focus();
-  }
-
-  function remove(id: string) {
-    const saved = updateTrip(trip.id, (current) => ({
-      ...current,
-      activities: current.activities.filter((a) => a.id !== id),
-    }));
-    setError(saved ? "" : SAVE_ERROR);
-  }
+  const now = today();
+  const blank = (date: string): Activity => ({
+    id: newId(),
+    date,
+    time: "",
+    title: "",
+    place: "",
+    notes: "",
+  });
 
   const row = (activity: Activity, label: string) => (
-    <li key={activity.id} className="flex items-center gap-3">
-      <span className="w-16 shrink-0 text-muted tabular-nums">{label}</span>
-      <span className="min-w-0 flex-1 break-words">{activity.title}</span>
+    <li key={activity.id} className="flex items-start gap-4 py-2">
+      <span className="w-16 shrink-0 pt-2 font-semibold tabular-nums">{label}</span>
+      <div className="min-w-0 flex-1 pt-2">
+        <p className="break-words">{activity.title}</p>
+        {activity.place && (
+          <a
+            href={mapLink(near(activity.place, trip))}
+            target="_blank"
+            rel="noreferrer"
+            className="text-accent underline break-words"
+          >
+            {activity.place}
+          </a>
+        )}
+        {activity.notes && (
+          <p className="text-muted break-words whitespace-pre-line">{activity.notes}</p>
+        )}
+      </div>
       <button
-        className="button-quiet text-sm"
-        aria-label={`Quitar ${activity.title}`}
-        onClick={() => remove(activity.id)}
+        className="button-quiet -mr-3"
+        aria-label={`Editar ${activity.title}`}
+        onClick={() => setEditing(activity)}
       >
-        Quitar
+        Editar
       </button>
     </li>
   );
 
   return (
-    <section className="grid min-w-0 gap-4">
-      <h2 className="text-xl font-semibold">Plan</h2>
-      <form onSubmit={add} noValidate className="grid grid-cols-[1fr_8rem] gap-3">
-        <label className="grid min-w-0 gap-1 text-sm">
-          Día
-          <select name="date" className="field">
-            {days.map((day) => (
-              <option key={day} value={day}>
-                {dayName(day)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid min-w-0 gap-1 text-sm">
-          Hora (opcional)
-          <input name="time" type="time" className="field" />
-        </label>
-        <label className="col-span-2 grid gap-1 text-sm">
-          Actividad
-          <input name="title" className="field" maxLength={120} />
-        </label>
-        <div className="col-span-2 grid justify-items-start gap-2">
-          <ErrorText>{error}</ErrorText>
-          <button className="button">Añadir al plan</button>
-        </div>
-      </form>
-
+    <section className="grid gap-6">
       {outside.length > 0 && (
         <div className="rounded-lg border border-danger p-4">
-          <h3 className="font-medium">Fuera de las fechas del viaje</h3>
+          <h2 className="subtitle">Fuera de las fechas del viaje</h2>
           <ul>
-            {outside.map((a) =>
-              row(a, formatDate(a.date, { day: "numeric", month: "short" })),
-            )}
+            {outside.map((a) => row(a, formatDate(a.date, { day: "numeric", month: "short" })))}
           </ul>
         </div>
       )}
 
-      <ol className="divide-y divide-line rounded-lg border border-line bg-surface">
-        {days.map((day) => {
+      <ol className="grid gap-4">
+        {days.map((day, i) => {
           const activities = activitiesOn(trip, day);
+          const route = routeLink(activities, trip);
           return (
-            <li key={day} className="px-4 py-3">
-              <h3 className="font-medium first-letter:uppercase">{dayName(day)}</h3>
-              {activities.length === 0 ? (
-                <p className="text-sm text-muted">Sin planes</p>
-              ) : (
-                <ul>{activities.map((a) => row(a, a.time || "Sin hora"))}</ul>
-              )}
+            <li
+              key={day}
+              className={`panel grid gap-x-6 p-4 sm:grid-cols-[9rem_1fr] sm:p-6 ${day === now ? "border-accent" : ""}`}
+            >
+              <div>
+                <h2 className="font-display text-3xl leading-none font-bold">Día {i + 1}</h2>
+                <p className="mt-1 text-muted first-letter:uppercase">{dayName(day)}</p>
+                {day === now && <p className="font-semibold text-accent">Hoy</p>}
+              </div>
+              <div className="min-w-0">
+                {activities.length > 0 && (
+                  <ul className="divide-y divide-line">
+                    {activities.map((a) => row(a, a.time || "Sin hora"))}
+                  </ul>
+                )}
+                <div className="-ml-3 flex flex-wrap">
+                  <button
+                    className="button-quiet"
+                    aria-label={`Añadir actividad al día ${i + 1}`}
+                    onClick={() => setEditing(blank(day))}
+                  >
+                    Añadir actividad
+                  </button>
+                  {route && (
+                    <a href={route} target="_blank" rel="noreferrer" className="button-quiet">
+                      Ver ruta en Google Maps
+                    </a>
+                  )}
+                </div>
+              </div>
             </li>
           );
         })}
       </ol>
+
+      {editing && (
+        <Modal title={editing.title || "Nueva actividad"} onClose={() => setEditing(null)}>
+          <Form
+            submitLabel="Guardar actividad"
+            onDone={() => setEditing(null)}
+            onRemove={
+              editing.title
+                ? () => removeItem(trip.id, "activities", editing, editing.title)
+                : undefined
+            }
+            onSave={(value) => {
+              if (!value("title")) return "Escribe qué vais a hacer.";
+              if (!isDate(value("date"))) return "Elige el día.";
+              return saveItem(trip.id, "activities", {
+                id: editing.id,
+                title: value("title"),
+                date: value("date"),
+                time: value("time"),
+                place: value("place"),
+                notes: value("notes"),
+              });
+            }}
+          >
+            <Field label="Qué" wide>
+              <input name="title" className="field" maxLength={120} defaultValue={editing.title} />
+            </Field>
+            <Field label="Día">
+              <select name="date" className="field" defaultValue={editing.date}>
+                {(days.includes(editing.date) ? days : [editing.date, ...days]).map((day) => (
+                  <option key={day} value={day}>
+                    {formatDate(day, { weekday: "short", day: "numeric", month: "short" })}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Hora (opcional)">
+              <input name="time" type="time" className="field" defaultValue={editing.time} />
+            </Field>
+            <Field label="Lugar (opcional, para verlo en el mapa)" wide>
+              <input name="place" className="field" maxLength={120} defaultValue={editing.place} />
+            </Field>
+            <Field label="Notas (opcional)" wide>
+              <textarea name="notes" rows={3} className="field py-2" maxLength={2000} defaultValue={editing.notes} />
+            </Field>
+          </Form>
+        </Modal>
+      )}
     </section>
   );
 }

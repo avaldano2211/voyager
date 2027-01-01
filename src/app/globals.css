@@ -2,26 +2,28 @@
 
 :root {
   color-scheme: light dark;
-  --background: #eef2f5;
+  --background: #f1f4f3;
   --surface: #ffffff;
-  --foreground: #14283a;
-  --muted: #556778;
-  --line: #d3dce4;
+  --foreground: #16303a;
+  --muted: #536a73;
+  --line: #d2dcdb;
   --accent: #0b6477;
   --on-accent: #ffffff;
   --danger: #b3261e;
+  --on-danger: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0e1a25;
-    --surface: #162635;
-    --foreground: #e6edf3;
-    --muted: #9fb1c1;
-    --line: #2b3f51;
-    --accent: #6cc5d6;
-    --on-accent: #0e1a25;
+    --background: #0d1b21;
+    --surface: #15282f;
+    --foreground: #e7eeee;
+    --muted: #9db2b8;
+    --line: #2a424b;
+    --accent: #73cad8;
+    --on-accent: #0d1b21;
     --danger: #ff9d94;
+    --on-danger: #0d1b21;
   }
 }
 
@@ -34,13 +36,15 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
-  --font-sans: var(--font-geist-sans);
+  --color-on-danger: var(--on-danger);
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-barlow-condensed);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, sans-serif;
+  font-family: var(--font-barlow), Arial, sans-serif;
 }
 
 :focus-visible {
@@ -54,9 +58,47 @@ body {
     @apply min-h-11 w-full min-w-0 rounded-md border border-line bg-surface px-3 text-base;
   }
   .button {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-accent px-4 font-medium text-on-accent hover:opacity-90;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-accent px-4 font-semibold text-on-accent hover:opacity-90;
+  }
+  .button-outline {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-line bg-surface px-4 font-semibold hover:border-accent;
   }
   .button-quiet {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md px-3 font-medium text-accent hover:underline;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md px-3 font-semibold text-accent hover:underline;
+  }
+  .panel {
+    @apply rounded-lg border border-line bg-surface;
+  }
+  .title {
+    @apply font-display text-3xl leading-none font-bold text-balance;
+  }
+  .subtitle {
+    @apply font-display text-2xl leading-tight font-semibold;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(8 20 26 / 0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-rise .scene-sun {
+    animation: sunrise 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+@keyframes sunrise {
+  from {
+    transform: translateY(90px);
+  }
+}
+
+@media print {
+  :root {
+    --background: #fff;
+    --surface: #fff;
+    --foreground: #000;
+    --muted: #444;
+    --line: #bbb;
   }
 }

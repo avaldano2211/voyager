@@ -1,7 +1,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { parseTrips, type Trip } from "./trips";
+import { showToast } from "./toast";
+import { parseTrips, type Trip, type TripLists } from "./trips";
+
+export const SAVE_ERROR =
+  "No se ha podido guardar en este navegador. Puede que no quede espacio o que el guardado esté bloqueado.";
 
 // Trips live only in this browser. To move them to a server later, this is the
 // one file to replace.
@@ -62,8 +66,59 @@ function write(change: (trips: Trip[]) => Trip[]): boolean {
 export const newId = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
-export const addTrip = (trip: Trip) => write((trips) => [...trips, trip]);
-export const deleteTrip = (id: string) =>
-  write((trips) => trips.filter((trip) => trip.id !== id));
+export const addTrips = (added: Trip[]) => write((trips) => [...trips, ...added]);
 export const updateTrip = (id: string, change: (trip: Trip) => Trip) =>
   write((trips) => trips.map((trip) => (trip.id === id ? change(trip) : trip)));
+
+export function deleteTrip(trip: Trip): boolean {
+  const saved = write((trips) => trips.filter((t) => t.id !== trip.id));
+  if (saved)
+    showToast(`«${trip.name}» borrado`, () => {
+      const restored = write((trips) =>
+        trips.some((t) => t.id === trip.id) ? trips : [...trips, trip],
+      );
+      if (!restored) showToast(SAVE_ERROR);
+    });
+  return saved;
+}
+
+type Key = keyof TripLists;
+type Item<K extends Key> = TripLists[K][number];
+
+/** Adds the item, or replaces the one with the same id. */
+export function saveItem<K extends Key>(tripId: string, key: K, item: Item<K>): boolean {
+  return updateTrip(tripId, (trip) => {
+    const items = trip[key] as Item<K>[];
+    const exists = items.some((other) => other.id === item.id);
+    return {
+      ...trip,
+      [key]: exists
+        ? items.map((other) => (other.id === item.id ? item : other))
+        : [...items, item],
+    };
+  });
+}
+
+/** Removes the item at once and offers to undo it. */
+export function removeItem<K extends Key>(
+  tripId: string,
+  key: K,
+  item: Item<K>,
+  label: string,
+) {
+  let index = -1;
+  const saved = updateTrip(tripId, (trip) => {
+    const items = trip[key] as Item<K>[];
+    index = items.findIndex((other) => other.id === item.id);
+    return { ...trip, [key]: items.filter((other) => other.id !== item.id) };
+  });
+  if (!saved) return showToast(SAVE_ERROR);
+  showToast(`«${label}» quitado`, () => {
+    const restored = updateTrip(tripId, (trip) => {
+      const items = (trip[key] as Item<K>[]).filter((other) => other.id !== item.id);
+      items.splice(index < 0 ? items.length : index, 0, item);
+      return { ...trip, [key]: items };
+    });
+    if (!restored) showToast(SAVE_ERROR);
+  });
+}
