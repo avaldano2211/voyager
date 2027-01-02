@@ -1,5 +1,5 @@
-import { TripList } from "@/components/trip-list";
+import { Home } from "@/components/home";
 
-export default function Home() {
-  return <TripList />;
+export default function HomePage() {
+  return <Home />;
 }
