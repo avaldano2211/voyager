@@ -15,12 +15,15 @@ import { Packing } from "./packing";
 import { Plan } from "./plan";
 import { PrintTrip } from "./print-trip";
 import { Scene } from "./scene";
+import { Search } from "./search";
 import { ShareDialog } from "./share-dialog";
+import { TabLink, tripUrl } from "./tab-link";
 import { TripForm } from "./trip-form";
 import { download, fileName, Unreadable } from "./ui";
 
 const TABS = {
   resumen: ["Resumen", Overview],
+  buscar: ["Buscar", Search],
   plan: ["Plan", Plan],
   reservas: ["Reservas", Bookings],
   gastos: ["Gastos", Money],
@@ -50,10 +53,6 @@ export function TripPage() {
     );
   const tab = params.get("ver") ?? "";
   return <TripView trip={trip} tab={Object.hasOwn(TABS, tab) ? (tab as Tab) : "resumen"} />;
-}
-
-export function tripUrl(id: string, tab: string) {
-  return tab === "resumen" ? `/viaje?id=${id}` : `/viaje?id=${id}&ver=${tab}`;
 }
 
 function TripView({ trip, tab }: { trip: Trip; tab: Tab }) {
@@ -155,20 +154,15 @@ function TripView({ trip, tab }: { trip: Trip; tab: Tab }) {
           className="sticky top-0 z-[5] -mx-4 flex overflow-x-auto border-b border-line bg-background px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
         >
           {Object.entries(TABS).map(([key, [label]]) => (
-            <a
+            <TabLink
               key={key}
-              href={tripUrl(trip.id, key)}
-              aria-current={key === tab ? "page" : undefined}
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey) return;
-                event.preventDefault();
-                // No request to the server, so it also works offline.
-                window.history.replaceState(null, "", tripUrl(trip.id, key));
-              }}
+              trip={trip}
+              tab={key}
+              current={key === tab}
               className="flex min-h-12 shrink-0 items-center border-b-3 border-transparent px-3 font-semibold text-muted hover:text-foreground aria-[current]:border-accent aria-[current]:text-foreground sm:px-4"
             >
               {label}
-            </a>
+            </TabLink>
           ))}
         </nav>
 

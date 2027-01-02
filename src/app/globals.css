@@ -102,3 +102,23 @@ dialog::backdrop {
     --line: #bbb;
   }
 }
+
+.map-pin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #0b6477;
+  color: #fff;
+  font: 600 14px/1 var(--font-barlow), Arial, sans-serif;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.map-pin-selected {
+  background: #b3261e;
+  transform: scale(1.3);
+}
+.leaflet-container {
+  font: inherit;
+}

@@ -51,7 +51,7 @@ export function Overview({ trip }: { trip: Trip }) {
             <h2 className="title">{when === "past" ? "Reservas" : "Próximas reservas"}</h2>
             <ul className="panel divide-y divide-line">
               {bookings.map((b) => (
-                <BookingRow key={b.id} booking={b} />
+                <BookingRow key={b.id} trip={trip} booking={b} />
               ))}
             </ul>
           </section>
