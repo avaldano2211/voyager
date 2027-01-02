@@ -26,6 +26,7 @@ export function TripDocument({ trip }: { trip: Trip }) {
                 {b.date && `. ${formatDate(b.date)}`}
                 {b.time && `, ${b.time}`}
                 {b.code && `. Código: ${b.code}`}
+                {b.place && <span className="block text-muted">{b.place}</span>}
                 {b.notes && <span className="block whitespace-pre-line text-muted">{b.notes}</span>}
               </li>
             ))}

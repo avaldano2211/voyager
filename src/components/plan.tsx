@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { newId, removeItem, saveItem } from "@/lib/store";
+import { newId } from "@/lib/store";
 import {
   activitiesOn,
   activitiesOutside,
   formatDate,
-  isDate,
   mapLink,
   near,
   routeLink,
@@ -15,7 +14,9 @@ import {
   type Activity,
   type Trip,
 } from "@/lib/trips";
-import { Field, Form, Modal } from "./ui";
+import { ActivityForm } from "./activity-form";
+import { PlaceMap } from "./place-map";
+import { TabLink } from "./tab-link";
 
 export const dayName = (date: string) =>
   formatDate(date, { weekday: "long", day: "numeric", month: "long" });
@@ -31,7 +32,14 @@ export function Plan({ trip }: { trip: Trip }) {
     time: "",
     title: "",
     place: "",
+    spot: null,
     notes: "",
+  });
+
+  // Everything that was saved from the search, with the number of its day.
+  const points = [...trip.activities, ...trip.bookings].flatMap((item) => {
+    const day = days.indexOf(item.date) + 1;
+    return item.spot ? [{ id: item.id, name: item.title, label: day ? String(day) : "", ...item.spot }] : [];
   });
 
   const row = (activity: Activity, label: string) => (
@@ -41,7 +49,7 @@ export function Plan({ trip }: { trip: Trip }) {
         <p className="break-words">{activity.title}</p>
         {activity.place && (
           <a
-            href={mapLink(near(activity.place, trip))}
+            href={mapLink(near(activity, trip))}
             target="_blank"
             rel="noreferrer"
             className="text-accent underline break-words"
@@ -65,6 +73,18 @@ export function Plan({ trip }: { trip: Trip }) {
 
   return (
     <section className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="title">Plan</h2>
+        <TabLink trip={trip} tab="buscar" className="button-outline">
+          Buscar sitios
+        </TabLink>
+      </div>
+      {points.length > 0 && (
+        <div className="grid gap-2">
+          <PlaceMap points={points} label="Mapa del viaje" />
+          <p className="text-muted">El número de cada punto es el día del viaje.</p>
+        </div>
+      )}
       {outside.length > 0 && (
         <div className="rounded-lg border border-danger p-4">
           <h2 className="subtitle">Fuera de las fechas del viaje</h2>
@@ -115,51 +135,7 @@ export function Plan({ trip }: { trip: Trip }) {
       </ol>
 
       {editing && (
-        <Modal title={editing.title || "Nueva actividad"} onClose={() => setEditing(null)}>
-          <Form
-            submitLabel="Guardar actividad"
-            onDone={() => setEditing(null)}
-            onRemove={
-              editing.title
-                ? () => removeItem(trip.id, "activities", editing, editing.title)
-                : undefined
-            }
-            onSave={(value) => {
-              if (!value("title")) return "Escribe qué vais a hacer.";
-              if (!isDate(value("date"))) return "Elige el día.";
-              return saveItem(trip.id, "activities", {
-                id: editing.id,
-                title: value("title"),
-                date: value("date"),
-                time: value("time"),
-                place: value("place"),
-                notes: value("notes"),
-              });
-            }}
-          >
-            <Field label="Qué" wide>
-              <input name="title" className="field" maxLength={120} defaultValue={editing.title} />
-            </Field>
-            <Field label="Día">
-              <select name="date" className="field" defaultValue={editing.date}>
-                {(days.includes(editing.date) ? days : [editing.date, ...days]).map((day) => (
-                  <option key={day} value={day}>
-                    {formatDate(day, { weekday: "short", day: "numeric", month: "short" })}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Hora (opcional)">
-              <input name="time" type="time" className="field" defaultValue={editing.time} />
-            </Field>
-            <Field label="Lugar (opcional, para verlo en el mapa)" wide>
-              <input name="place" className="field" maxLength={120} defaultValue={editing.place} />
-            </Field>
-            <Field label="Notas (opcional)" wide>
-              <textarea name="notes" rows={3} className="field py-2" maxLength={2000} defaultValue={editing.notes} />
-            </Field>
-          </Form>
-        </Modal>
+        <ActivityForm trip={trip} activity={editing} onClose={() => setEditing(null)} />
       )}
     </section>
   );

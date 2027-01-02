@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   countdown,
+  near,
   readTrip,
   routeLink,
   today,
@@ -13,8 +15,13 @@ import {
   totalSpent,
   tripDays,
   validateTrip,
+  webAddress,
   type Trip,
 } from "./trips.ts";
+import { airportOf, readAirports, searchAirports } from "./airports.ts";
+import { readFlights, readHotels, readMaps, readQuery, serpParams } from "./live.ts";
+import { distance, readAreas, readElements, regionOf } from "./places.ts";
+import { flightLinks } from "./providers.ts";
 import { toCalendar } from "./calendar.ts";
 import { suggestPacking } from "./packing.ts";
 import { decodeTrip, encodeTrip, withoutCodes } from "./share.ts";
@@ -158,7 +165,110 @@ test("calendar file", () => {
 
 test("route and packing", () => {
   const url = new URL(routeLink(example.activities.slice(3, 6), example)!);
-  assert.equal(url.searchParams.get("waypoints"), "Mosteiro dos Jerónimos, Lisboa, Portugal");
+  assert.equal(url.searchParams.get("waypoints"), "Mosteiro dos Jerónimos, Lisboa");
   assert.equal(routeLink(example.activities.slice(0, 2), example), null);
+  const typed = { place: "Museo", spot: null };
+  assert.equal(near(typed, example), "Museo, Lisboa, Portugal");
+  assert.equal(near({ ...typed, kind: "vuelo" }, example), "Museo");
   assert.ok(suggestPacking("nieve", 20).includes("Camisetas (7)"));
+});
+
+test("places keep a valid spot and only normal web links", () => {
+  const booking = {
+    id: "b", kind: "restaurante", title: "Bar", code: "", date: "", time: "", notes: "",
+    place: "Bar, Lisboa", spot: { lat: 38.7, lon: -9.1, extra: 1 }, link: "javascript:alert(1)",
+  };
+  const read = (b: object) => readTrip({ ...old, bookings: [b] })?.bookings[0];
+  assert.deepEqual(read(booking)!.spot, { lat: 38.7, lon: -9.1 });
+  assert.equal(read(booking)!.link, "");
+  assert.equal(read({ ...booking, spot: { lat: 200, lon: 0 } }), undefined);
+  assert.equal(trip.activities[0].spot, null);
+  assert.equal(webAddress("www.hotel.com/a b"), "https://www.hotel.com/a%20b");
+  for (const bad of ["", "JAVASCRIPT:x", "data:text/html,x", "http://"]) assert.equal(webAddress(bad), "");
+  const shared = withoutCodes(readTrip({ ...old, bookings: [{ ...booking, link: "https://x.com/?token=1" }] })!);
+  assert.equal(shared.bookings[0].link, "");
+});
+
+const airports = readAirports(JSON.parse(readFileSync("public/airports.json", "utf8")));
+
+test("airports are found in Spanish, by code, city or country", () => {
+  const first = (text: string) => searchAirports(airports, text)[0]?.code;
+  const all = (text: string) => searchAirports(airports, text).map((a) => a.code);
+  assert.equal(first("gig"), "GIG");
+  assert.ok(all("Río de Janeiro").includes("GIG"));
+  assert.ok(all("nueva york").includes("JFK"));
+  assert.ok(all("Londres").includes("LHR"));
+  assert.ok(all("milán").includes("MXP"));
+  assert.ok(all("brasil").length > 3);
+  assert.equal(first("Guayaquil"), "GYE");
+  assert.deepEqual(searchAirports(airports, "x"), []);
+  assert.equal(airportOf(airports, "Lisboa, Portugal")?.code, "LIS");
+  assert.equal(airportOf(airports, "Brasil"), null);
+  assert.equal(airportOf(airports, ""), null);
+});
+
+test("areas as large as a country are refused", () => {
+  const rio = { display_name: "Rio, Brasil", lat: "-22.9", lon: "-43.2", boundingbox: ["-23.1", "-22.7", "-43.8", "-43.1"] as [string, string, string, string], address: { country_code: "br" } };
+  assert.deepEqual(readAreas([rio, rio]), [{ name: "Rio, Brasil", city: "Rio", lat: -22.9, lon: -43.2, country: "br" }]);
+  assert.equal(readAreas([{ ...rio, boundingbox: ["-33", "5", "-74", "-28"] }]), null);
+  assert.deepEqual(readAreas([]), []);
+  assert.deepEqual(["br", "es", "us", "ec", "jp", "xx"].map(regionOf), ["sa", "eu", "na", "sa", "as", undefined]);
+});
+
+test("map places: duplicates, unsafe links and order", () => {
+  const at = { lat: 0, lon: 0 };
+  const node = (id: number, lat: number, tags: Record<string, string>) => ({ type: "node", id, lat, lon: 0, tags });
+  const found = readElements(
+    [
+      node(1, 0.01, { name: "Museo", tourism: "museum", wikidata: "Q1", website: "javascript:x" }),
+      node(2, 0.001, { name: "Mirador", tourism: "viewpoint" }),
+      node(3, 0.0101, { name: "Museo", tourism: "museum" }),
+      node(4, 0, { tourism: "museum" }),
+    ],
+    "visitas",
+    at,
+  );
+  assert.deepEqual(found.map((p) => p.name), ["Museo", "Mirador"]);
+  assert.equal(found[0].website, "");
+  const [food] = readElements([node(5, 0, { name: "Sol", amenity: "restaurant", cuisine: "pizza;italian" })], "restaurantes", at);
+  assert.equal(food.detail, "Restaurante, pizza, italiana");
+  assert.ok(Math.abs(distance({ lat: 40.4168, lon: -3.7038 }, { lat: 41.3874, lon: 2.1686 }) - 505) < 5);
+});
+
+test("search links", () => {
+  const q = { from: "GYE", to: "GIG", depart: "2027-04-11", back: "2027-04-16", adults: 2, currency: "USD" };
+  const [google, sky, kayak] = flightLinks(q).map((l) => l.url);
+  assert.match(google, /q=Flights\+from\+GYE\+to\+GIG\+on\+2027-04-11\+through\+2027-04-16/);
+  assert.match(sky, /\/gye\/gig\/270411\/270416\/\?adultsv2=2$/);
+  assert.match(kayak, /GYE-GIG\/2027-04-11\/2027-04-16\/2adults$/);
+  assert.match(flightLinks({ ...q, back: "" })[1].url, /\/270411\/\?/);
+});
+
+test("live queries are checked before they are paid for", () => {
+  const flight = { kind: "vuelos", from: "GYE", to: "GIG", depart: "2027-04-11", back: "", adults: 1, currency: "USD" };
+  assert.deepEqual(readQuery({ ...flight, api_key: "x" }), flight);
+  for (const bad of [{ from: "GYE,GIG" }, { to: "GYE" }, { depart: "x" }, { back: "2027-04-10" }, { adults: 10 }, { currency: "usd" }])
+    assert.equal(readQuery({ ...flight, ...bad }), null);
+  assert.equal(readQuery(null), null);
+  assert.equal(readQuery({ kind: "restaurantes", lat: 100, lon: 0 }), null);
+  assert.equal(serpParams(flight as Parameters<typeof serpParams>[0]).type, "2");
+});
+
+test("live answers, also when fields are missing", () => {
+  const { flights } = readFlights({
+    best_flights: [{
+      flights: [
+        { departure_airport: { id: "GYE", time: "2027-04-11 08:00" }, arrival_airport: { id: "BOG" }, airline: "A", flight_number: "A 1" },
+        { departure_airport: { id: "BOG" }, arrival_airport: { id: "GIG", time: "2027-04-12 01:00" }, airline: "A", flight_number: "A 2" },
+      ],
+      layovers: [{ id: "BOG" }], total_duration: 600, price: 450,
+    }],
+    other_flights: [{}],
+  });
+  assert.equal(flights!.length, 1);
+  assert.deepEqual([flights![0].airlines, flights![0].to, flights![0].stops, flights![0].price], ["A", "GIG", ["BOG"], 450]);
+  assert.deepEqual(readFlights({ error: "x" }).flights, []);
+  const hotel = readHotels({ properties: [{ name: "Sol", gps_coordinates: { latitude: 1, longitude: 2 }, rate_per_night: { lowest: "$50" }, link: "javascript:x" }, { name: "Sin mapa" }] }).places!;
+  assert.deepEqual([hotel.length, hotel[0].price, hotel[0].website], [1, "$50 por noche", ""]);
+  assert.equal(readMaps({ local_results: [{ title: "Bar", gps_coordinates: { latitude: 1, longitude: 2 }, rating: 4.5, reviews: 10 }] }).places![0].rating, 4.5);
 });

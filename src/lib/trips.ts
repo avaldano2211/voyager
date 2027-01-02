@@ -19,6 +19,8 @@ export const BOOKING_KINDS = {
   tren: "Tren o bus",
   hotel: "Alojamiento",
   coche: "Coche",
+  restaurante: "Restaurante",
+  actividad: "Entrada o excursión",
   otro: "Otra reserva",
 } as const;
 export const MAX_DAYS = 180;
@@ -26,12 +28,16 @@ export const MAX_DAYS = 180;
 export type SceneName = keyof typeof SCENES;
 export type BookingKind = keyof typeof BOOKING_KINDS;
 
+/** Where something is on the map. Null when it was typed in by hand. */
+export type Spot = { lat: number; lon: number } | null;
+
 export type Activity = {
   id: string;
   date: string;
   time: string;
   title: string;
   place: string;
+  spot: Spot;
   notes: string;
 };
 export type Booking = {
@@ -42,6 +48,10 @@ export type Booking = {
   /** May be empty when the date isn't known yet. */
   date: string;
   time: string;
+  place: string;
+  spot: Spot;
+  /** Web address, or empty. Always http or https. */
+  link: string;
   notes: string;
 };
 /** `amount` is in cents, to avoid rounding errors when adding up. */
@@ -222,9 +232,15 @@ export function formatRange(start: string, end: string): string {
   }).formatRange(toUtc(start), toUtc(end));
 }
 
-/** A place as typed, plus the destination so that the map finds the right one. */
-export const near = (place: string, trip: TripDetails) =>
-  trip.destination ? `${place}, ${trip.destination}` : place;
+/**
+ * What to look for on the map. A place typed by hand gets the destination added so
+ * that the right one is found. Places that came from the search already have their
+ * city, and an airport may be far from the destination.
+ */
+export const near = (item: { place: string; spot: Spot; kind?: BookingKind }, trip: TripDetails) =>
+  trip.destination && !item.spot && item.kind !== "vuelo"
+    ? `${item.place}, ${trip.destination}`
+    : item.place;
 
 export function mapLink(query: string): string {
   return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query })}`;
@@ -236,7 +252,7 @@ export function routeLink(activities: Activity[], trip: TripDetails): string | n
   const places = activities
     .filter((a) => a.place)
     .slice(0, 11)
-    .map((a) => near(a.place, trip));
+    .map((a) => near(a, trip));
   if (places.length < 2) return null;
   const params = new URLSearchParams({
     api: "1",
@@ -265,6 +281,29 @@ function list<T>(raw: Raw, key: string, read: (item: Raw) => T, required = false
   const value = raw[key] ?? (required ? undefined : []);
   if (!Array.isArray(value) || !value.every(isRecord)) throw new Invalid(key);
   return value.map(read);
+}
+function spot(raw: Raw): Spot {
+  const value = raw.spot ?? null;
+  if (value === null) return null;
+  const valid = (n: unknown, max: number): n is number =>
+    typeof n === "number" && Math.abs(n) <= max;
+  if (!isRecord(value) || !valid(value.lat, 90) || !valid(value.lon, 180))
+    throw new Invalid("spot");
+  return { lat: value.lat, lon: value.lon };
+}
+/**
+ * The address when it is a normal web page, or empty. Trips and places come from
+ * other people too, and a "javascript:" address would run when tapped.
+ */
+export function webAddress(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 function check(ok: boolean, what: string) {
   if (!ok) throw new Invalid(what);
@@ -304,6 +343,7 @@ export function readTrip(value: unknown): Trip | null {
             time: text(raw, "time"),
             title: text(raw, "title"),
             place: text(raw, "place", ""),
+            spot: spot(raw),
             notes: text(raw, "notes", ""),
           };
           check(isDate(item.date), "activity date");
@@ -321,6 +361,9 @@ export function readTrip(value: unknown): Trip | null {
           code: text(raw, "code"),
           date: text(raw, "date"),
           time: text(raw, "time"),
+          place: text(raw, "place", ""),
+          spot: spot(raw),
+          link: webAddress(text(raw, "link", "")),
           notes: text(raw, "notes"),
         };
         check(Object.hasOwn(BOOKING_KINDS, kind), "booking kind");

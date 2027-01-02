@@ -4,12 +4,13 @@ import { addDays, type Trip } from "./trips.ts";
 export function exampleTrip(id: string, today: string): Trip {
   const start = addDays(today, 21);
   const day = (n: number) => addDays(start, n);
-  const activity = (n: number, time: string, title: string, place = "", notes = "") => ({
+  const activity = (n: number, time: string, title: string, place = "", lat = 0, lon = 0, notes = "") => ({
     id: `a${n}${time}`,
     date: day(n),
     time,
     title,
     place,
+    spot: lat ? { lat, lon } : null,
     notes,
   });
   const expense = (
@@ -37,18 +38,18 @@ export function exampleTrip(id: string, today: string): Trip {
     ],
     activities: [
       activity(0, "10:30", "Llegada y dejar maletas"),
-      activity(0, "13:00", "Comer en el mercado", "Time Out Market"),
-      activity(0, "17:30", "Paseo y atardecer", "Miradouro da Senhora do Monte"),
-      activity(1, "09:30", "Visitar la torre", "Torre de Belém"),
-      activity(1, "11:30", "Monasterio", "Mosteiro dos Jerónimos"),
-      activity(1, "13:00", "Pasteles de nata", "Pastéis de Belém"),
-      activity(2, "10:00", "Excursión a Sintra", "Palácio da Pena", "Llevar calzado cómodo."),
-      activity(3, "11:00", "Últimas compras", "Chiado"),
+      activity(0, "13:00", "Comer en el mercado", "Time Out Market, Lisboa", 38.7071, -9.1459),
+      activity(0, "17:30", "Paseo y atardecer", "Miradouro da Senhora do Monte, Lisboa", 38.7191, -9.1328),
+      activity(1, "09:30", "Visitar la torre", "Torre de Belém, Lisboa", 38.6916, -9.216),
+      activity(1, "11:30", "Monasterio", "Mosteiro dos Jerónimos, Lisboa", 38.6979, -9.2068),
+      activity(1, "13:00", "Pasteles de nata", "Pastéis de Belém, Lisboa", 38.6975, -9.2032),
+      activity(2, "10:00", "Excursión a Sintra", "Palácio da Pena, Sintra", 38.7876, -9.3906, "Llevar calzado cómodo."),
+      activity(3, "11:00", "Últimas compras", "Chiado, Lisboa", 38.7107, -9.1426),
     ],
     bookings: [
-      { id: "b1", kind: "vuelo", title: "Vuelo de ida", code: "EJEMPLO1", date: day(0), time: "08:15", notes: "" },
-      { id: "b2", kind: "hotel", title: "Apartamento en Alfama", code: "EJEMPLO2", date: day(0), time: "15:00", notes: "Tres noches" },
-      { id: "b3", kind: "vuelo", title: "Vuelo de vuelta", code: "EJEMPLO3", date: day(3), time: "19:40", notes: "" },
+      { id: "b1", kind: "vuelo", title: "Vuelo de ida", code: "EJEMPLO1", date: day(0), time: "08:15", place: "", spot: null, link: "", notes: "" },
+      { id: "b2", kind: "hotel", title: "Apartamento en Alfama", code: "EJEMPLO2", date: day(0), time: "15:00", place: "", spot: null, link: "", notes: "Tres noches" },
+      { id: "b3", kind: "vuelo", title: "Vuelo de vuelta", code: "EJEMPLO3", date: day(3), time: "19:40", place: "", spot: null, link: "", notes: "" },
     ],
     expenses: [
       expense(1, "Vuelos", "Transporte", 36000, "t1"),

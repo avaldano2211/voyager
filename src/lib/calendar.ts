@@ -70,6 +70,7 @@ export function toCalendar(trip: Trip, now = new Date()): string {
         .flatMap((b) =>
           event(`${trip.id}-${b.id}`, times(b.date, b.time), {
             SUMMARY: `${BOOKING_KINDS[b.kind]}: ${b.title}`,
+            LOCATION: b.place,
             DESCRIPTION: [b.code && `Código: ${b.code}`, b.notes]
               .filter(Boolean)
               .join("\n"),

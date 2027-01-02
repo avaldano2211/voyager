@@ -1,19 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { newId, removeItem, saveItem } from "@/lib/store";
+import { newId } from "@/lib/store";
 import { showToast } from "@/lib/toast";
 import {
   BOOKING_KINDS,
   byDateAndTime,
   formatDate,
+  mapLink,
+  near,
   type Booking,
-  type BookingKind,
   type Trip,
 } from "@/lib/trips";
-import { Field, Form, Modal } from "./ui";
+import { BookingForm } from "./booking-form";
+import { TabLink } from "./tab-link";
 
-export function BookingRow({ booking, onEdit }: { booking: Booking; onEdit?: () => void }) {
+export function BookingRow({
+  trip,
+  booking,
+  onEdit,
+}: {
+  trip: Trip;
+  booking: Booking;
+  onEdit?: () => void;
+}) {
   return (
     <li className="flex flex-wrap items-start gap-x-6 gap-y-1 p-4">
       <div className="min-w-0 flex-1 basis-52">
@@ -25,6 +35,16 @@ export function BookingRow({ booking, onEdit }: { booking: Booking; onEdit?: () 
             : "Sin fecha"}
           {booking.time && `, ${booking.time}`}
         </p>
+        {booking.place && (
+          <a
+            href={mapLink(near(booking, trip))}
+            target="_blank"
+            rel="noreferrer"
+            className="text-accent underline break-words"
+          >
+            {booking.place}
+          </a>
+        )}
         {booking.notes && <p className="break-words whitespace-pre-line">{booking.notes}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-x-2">
@@ -42,6 +62,11 @@ export function BookingRow({ booking, onEdit }: { booking: Booking; onEdit?: () 
             {booking.code}
           </button>
         )}
+        {booking.link && (
+          <a href={booking.link} target="_blank" rel="noreferrer" className="button-quiet">
+            Abrir web
+          </a>
+        )}
         {onEdit && (
           <button className="button-quiet -mr-3" aria-label={`Editar ${booking.title}`} onClick={onEdit}>
             Editar
@@ -52,6 +77,20 @@ export function BookingRow({ booking, onEdit }: { booking: Booking; onEdit?: () 
   );
 }
 
+export const blankBooking = (fields: Partial<Booking>): Booking => ({
+  id: newId(),
+  kind: "otro",
+  title: "",
+  code: "",
+  date: "",
+  time: "",
+  place: "",
+  spot: null,
+  link: "",
+  notes: "",
+  ...fields,
+});
+
 export function Bookings({ trip }: { trip: Trip }) {
   const [editing, setEditing] = useState<Booking | null>(null);
   const bookings = [...trip.bookings].sort(byDateAndTime);
@@ -60,75 +99,33 @@ export function Bookings({ trip }: { trip: Trip }) {
     <section className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="title">Reservas</h2>
-        <button
-          className="button"
-          onClick={() =>
-            setEditing({ id: newId(), kind: "vuelo", title: "", code: "", date: trip.start, time: "", notes: "" })
-          }
-        >
-          Añadir reserva
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <TabLink trip={trip} tab="buscar" className="button">
+            Buscar
+          </TabLink>
+          <button
+            className="button-outline"
+            onClick={() => setEditing(blankBooking({ kind: "vuelo", date: trip.start }))}
+          >
+            Añadir a mano
+          </button>
+        </div>
       </div>
       {bookings.length === 0 ? (
         <p className="text-muted">
-          Guarda aquí vuelos, hoteles y coches con su código, para tenerlos a mano
-          sin conexión.
+          Busca vuelos, hoteles y restaurantes, y guarda aquí lo que reserves con su
+          código, para tenerlo a mano sin conexión.
         </p>
       ) : (
         <ul className="panel divide-y divide-line">
           {bookings.map((b) => (
-            <BookingRow key={b.id} booking={b} onEdit={() => setEditing(b)} />
+            <BookingRow key={b.id} trip={trip} booking={b} onEdit={() => setEditing(b)} />
           ))}
         </ul>
       )}
 
       {editing && (
-        <Modal title={editing.title || "Nueva reserva"} onClose={() => setEditing(null)}>
-          <Form
-            submitLabel="Guardar reserva"
-            onDone={() => setEditing(null)}
-            onRemove={
-              editing.title ? () => removeItem(trip.id, "bookings", editing, editing.title) : undefined
-            }
-            onSave={(value) => {
-              if (!value("title")) return "Escribe el nombre de la reserva.";
-              return saveItem(trip.id, "bookings", {
-                id: editing.id,
-                kind: value("kind") as BookingKind,
-                title: value("title"),
-                code: value("code"),
-                date: value("date"),
-                time: value("time"),
-                notes: value("notes"),
-              });
-            }}
-          >
-            <Field label="Tipo">
-              <select name="kind" className="field" defaultValue={editing.kind}>
-                {Object.entries(BOOKING_KINDS).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Código (opcional)">
-              <input name="code" className="field" maxLength={60} autoComplete="off" defaultValue={editing.code} />
-            </Field>
-            <Field label="Nombre" wide>
-              <input name="title" className="field" maxLength={120} defaultValue={editing.title} />
-            </Field>
-            <Field label="Fecha (opcional)">
-              <input name="date" type="date" className="field" defaultValue={editing.date} />
-            </Field>
-            <Field label="Hora (opcional)">
-              <input name="time" type="time" className="field" defaultValue={editing.time} />
-            </Field>
-            <Field label="Notas (opcional)" wide>
-              <textarea name="notes" rows={3} className="field py-2" maxLength={2000} defaultValue={editing.notes} />
-            </Field>
-          </Form>
-        </Modal>
+        <BookingForm trip={trip} booking={editing} onClose={() => setEditing(null)} />
       )}
     </section>
   );

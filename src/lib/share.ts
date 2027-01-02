@@ -25,8 +25,9 @@ async function pipe(
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
+/** Links go too: the one of a confirmed booking can open it without a password. */
 export function withoutCodes(trip: Trip): Trip {
-  return { ...trip, bookings: trip.bookings.map((b) => ({ ...b, code: "" })) };
+  return { ...trip, bookings: trip.bookings.map((b) => ({ ...b, code: "", link: "" })) };
 }
 
 export async function encodeTrip(trip: Trip): Promise<string> {
